@@ -1,184 +1,96 @@
-body, html {
-    margin: 0;
-    padding: 0;
-    width: 100%;
-    height: 100%;
-    background-color: #0f1622;
-    color: white;
+.player-page > .topbar { border-bottom: 1px solid var(--line); }
+.player-page #goBack { margin-left: 10px; min-height: 38px; padding-inline: 16px; font-size: 14px; }
+.player-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(290px, 22vw, 370px);
+    align-items: start;
+    gap: 26px;
+    margin-top: 32px;
 }
+.player-content .stage { min-width: 0; }
 .player-container {
-    width: 100%;
-    max-width: 1000px;
-    margin: 0 auto;
-}
-#player {
-    width: 100%;
-    height: 60vh; /* 视频播放器高度 */
-}
-.loading-container {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background-color: rgba(0, 0, 0, 0.7);
-    color: white;
-    z-index: 100;
-    flex-direction: column;
-}
-.loading-spinner {
-    width: 50px;
-    height: 50px;
-    border: 4px solid rgba(255, 255, 255, 0.3);
-    border-radius: 50%;
-    border-top-color: white;
-    animation: spin 1s ease-in-out infinite;
-    margin-bottom: 10px;
-}
-@keyframes spin {
-    to { transform: rotate(360deg); }
-}
-.error-container {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    background-color: rgba(0, 0, 0, 0.7);
-    color: white;
-    z-index: 100;
-    flex-direction: column;
-    text-align: center;
-    padding: 1rem;
-}
-.error-icon {
-    font-size: 48px;
-    margin-bottom: 10px;
-}
-.episode-active {
-    background-color: #3b82f6 !important;
-    border-color: #60a5fa !important;
-}
-.episode-grid {
-    max-height: 30vh;
-    overflow-y: auto;
-}
-/* 恢复播放位置提示样式 */
-.position-restore-hint {
-    position: fixed;
-    bottom: 20px;
-    left: 50%;
-    transform: translateX(-50%) translateY(100%);
-    background-color: rgba(0, 0, 0, 0.8);
-    color: white;
-    padding: 10px 20px;
-    border-radius: 4px;
-    z-index: 1000;
-    transition: transform 0.3s ease;
-    font-size: 14px;
-}
-.position-restore-hint.show {
-    transform: translateX(-50%) translateY(0);
-}
-.hint-content {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-.switch {
     position: relative;
-    display: inline-block;
-    width: 46px;
-    height: 24px;
+    width: 100%;
+    aspect-ratio: 16/9;
+    background: #000;
+    color: #fff;
+    border-radius: 14px;
+    box-shadow: 0 9px 36px #0002;
 }
-.switch input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-.slider {
+#player { position: absolute; inset: 0; }
+#player .art-video-player:not(.art-fullscreen-web) { border-radius: 14px; }
+#player .art-video-player { --art-theme: var(--red) !important; }
+#player .art-video { border-radius: inherit; }
+.player-message {
+    --line: #ffffff2e;
     position: absolute;
-    cursor: pointer;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: #333;
-    transition: .4s;
-    border-radius: 24px;
-}
-.slider:before {
-    position: absolute;
-    content: "";
-    height: 18px;
-    width: 18px;
-    left: 3px;
-    bottom: 3px;
-    background-color: white;
-    transition: .4s;
-    border-radius: 50%;
-}
-input:checked + .slider {
-    background-color: #00ccff;
-}
-input:checked + .slider:before {
-    transform: translateX(22px);
-}
-/* 添加快捷键提示样式 */
-.shortcut-hint {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    background-color: rgba(0, 0, 0, 0.8);
-    color: white;
-    padding: 1rem 2rem;
-    border-radius: 0.5rem;
-    font-size: 1.5rem;
+    inset: 0;
+    z-index: 15;
+    border-radius: inherit;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 0.5rem;
-    z-index: 1000;
-    opacity: 0;
-    transition: opacity 0.3s ease;
+    justify-content: center;
+    gap: 14px;
+    padding: 12px;
+    color: #fff;
+    text-align: center;
+    background: #08090c;
 }
-.shortcut-hint.show {
-    opacity: 1;
+#loading { pointer-events: none; }
+#loading .spinner { width: 38px; height: 38px; border-width: 3px; border-top-color: #f52438; }
+#error p { color: #d0d0d6; font-size: 14px; }
+#error > .icon { width: 40px; height: 40px; color: #d0d0d6; }
+#error a { background: #ffffff26; }
+.player-info { display: flex; gap: 14px 30px; align-items: center; justify-content: space-between; margin-top: 24px; }
+.now-playing { min-width: 0; overflow-wrap: anywhere; }
+.now-playing h1 { font-size: clamp(21px, 1.75vw, 34px); }
+#playbackMeta { margin-top: 8px; }
+.player-actions { flex: none; }
+.player-actions .btn { min-height: 40px; font-size: 14px; padding: 0 14px; }
+.player-actions .btn .icon { width: 17px; height: 17px; }
+.playlist { background: var(--surface); border: 1px solid var(--line); padding: 20px; border-radius: 14px; }
+.playlist h2 { font-size: 20px; }
+.player-jump { display: flex; gap: 9px; margin: 14px 0; }
+.player-jump .btn { flex: 1; font-size: 14px; min-height: 40px; padding: 0; gap: 4px; }
+.player-jump .icon { width: 15px; height: 15px; }
+#episodesList {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(48px,1fr));
+    gap: 8px;
+    overflow-y: auto;
+    max-height: min(37vh, 29vw);
+    padding: 5px;
+    margin-inline: -5px;
+    scrollbar-width: thin;
 }
-
-/* 原生全屏时，播放器容器铺满 */
-.player-container:-webkit-full-screen,
-.player-container:fullscreen {
-    position: fixed;
-    top: 0; left: 0;
-    width: 100vw; height: 100vh;
-    z-index: 10000;
-    background-color: #000;
+#episodesList .btn { min-height: 38px; font-size: 14px; padding: 0; }
+#episodesList .btn:only-child { grid-column: 1/-1; }
+.playlist .switch-row, .shortcuts { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 15px; }
+.shortcuts { color: var(--muted); font-size: 14px; }
+.shortcuts summary { cursor: pointer; }
+.shortcuts div { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+.shortcuts kbd { font: inherit; color: var(--text); }
+.controls-locked #player { pointer-events: none; }
+.controls-locked .art-bottom,.controls-locked .art-top { display: none !important; }
+#unlock { background: #10111699; color: white; position: absolute; z-index: 18; right: 16px; top: 16px; }
+#lockToggle[aria-pressed="true"] { color: var(--accent); }
+@media (max-width: 1040px) {
+    .player-content { grid-template-columns: 1fr; gap: 24px; margin-top: 20px; }
+    #episodesList { max-height: 270px; }
 }
-.player-container:-webkit-full-screen #player,
-.player-container:fullscreen #player {
-    width: 100%; height: 100%;
-}
-
-/* 新增：移动端响应式样式 */
 @media (max-width: 640px) {
-    .episode-grid {
-        max-height: 40vh; /* 移动端增加集数列表高度 */
-    }
-    
-    /* 改进移动端按钮显示 */
-    button {
-        white-space: nowrap;
-    }
-    
-    /* 控制栏在小屏幕上可能需要换行 */
-    .player-container .flex-wrap {
-        margin-bottom: 4px;
-    }
+    .player-content { margin-top: 4px; }
+    .player-content .stage { margin-inline: calc(var(--gutter) * -1); }
+    .player-container { border-radius: 0; }
+    #player .art-video-player:not(.art-fullscreen-web) { border-radius: 0; }
+    .player-info { display: block; margin-top: 18px; padding-inline: var(--gutter); }
+    .player-actions { margin-top: 14px; }
+    .player-actions .btn { margin-right: auto; }
+    .player-message { gap: 8px; }
+    #error h2 { font-size: 17px; }
+    #error p { font-size: 13px; }
+    #error .btn { min-height: 38px; font-size: 14px; padding-inline: 12px; }
+    #error > .icon { display: none; }
+    .playlist { padding: 16px; }
 }

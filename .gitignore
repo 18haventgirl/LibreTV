@@ -12,6 +12,12 @@ dist
 dist-ssr
 coverage
 *.local
+.env
+.env.*
+!.env.example
+.dev.vars*
+.wrangler/
+.playwright-cli/
 
 # Editor directories and files
 .vscode/*

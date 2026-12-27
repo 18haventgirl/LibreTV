@@ -1,4 +1,10 @@
 .github/
+.git/
+.dev.vars*
+.wrangler/
+dist/
+tests/
+scripts/
 node_modules/
 netlify*
 .gitignore
