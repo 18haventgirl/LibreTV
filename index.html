@@ -20,7 +20,7 @@
     <title>1258Movie · 北新楼 1258 私人影院</title>
     <meta name="description" content="北新楼 1258 寝室出品。浏览热门电影与剧集，搜索片源，收藏想看的影片，继续上次播放。">
     <link rel="preload" as="image" href="/image/cinema/interstellar.webp" fetchpriority="high">
-    <link rel="preload" as="font" href="/fonts/titles.woff2" type="font/woff2" crossorigin>
+    <link rel="preload" as="font" href="/fonts/titles.woff2?v=2" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/css/index.css">
     <link rel="stylesheet" href="/css/modals.css">
     <script type="module" src="/js/app.js"></script>
@@ -86,7 +86,11 @@
                     <button class="text-btn push" id="douban-refresh"><svg class="icon" aria-hidden="true"><use href="/image/icons.svg#refresh"></use></svg> 换一批</button>
                 </div>
                 <div class="filter-line">
-                    <div id="douban-tags" aria-label="按分类筛选"></div>
+                    <div class="tag-rail">
+                        <button id="prevTags" class="round" aria-label="上一组分类" aria-controls="douban-tags" hidden><svg class="icon" aria-hidden="true"><use href="/image/icons.svg#left"></use></svg></button>
+                        <div id="douban-tags" role="group" aria-label="按分类筛选"></div>
+                        <button id="nextTags" class="round" aria-label="下一组分类" aria-controls="douban-tags" hidden><svg class="icon" aria-hidden="true"><use href="/image/icons.svg#right"></use></svg></button>
+                    </div>
                     <button id="editTags" class="icon-btn" aria-label="管理分类" title="管理分类"><svg class="icon" aria-hidden="true"><use href="/image/icons.svg#tune"></use></svg></button>
                 </div>
                 <div id="catalogStatus" class="status-line" role="status"></div>

@@ -1,7 +1,7 @@
 import { $, button, el, toast, copyText } from './ui.js';
 import { sources, searchPage, runPool, details } from './api.js';
 import { cover, saveButton, empty, knownItem } from './cards.js';
-import { playbackUrl, webUrl, get, put } from './store.js';
+import { playbackUrl, webUrl, get, put, sameMovie } from './store.js';
 
 export function detailDialog(search) {
     const modal = $('modal');
@@ -61,7 +61,7 @@ export function detailDialog(search) {
 
         function play(result, index) {
             if (signal.aborted) return;
-            const url = playbackUrl({ ...result, index, hero: movie.hero, tile: movie.tile });
+            const url = playbackUrl({ ...result, year: result.year || movie.year, index, hero: movie.hero, tile: movie.tile });
             if (url) location.assign(url);
             else toast('未找到有效的播放链接');
         }
@@ -93,15 +93,29 @@ export function detailDialog(search) {
         let pending = true;
         let trying = false;
         let failures = 0;
+        function openSources() {
+            modal.close();
+            $('openSettings').click();
+        }
+        function offerSwitch() {
+            state.textContent = '当前片源无法播放，请换源后重试。';
+            episodes.replaceChildren(button('更换片源', 'btn primary', () => {
+                const next = available.find(option => !option.failed);
+                if (next) return choose(next, true);
+                openSources();
+            }, 'refresh'));
+        }
         function noMatch() {
             if (pending || trying || selection || userSelected || signal.aborted) return;
             state.textContent = '';
             if (!available.length) {
+                const actions = el('div', 'inline');
+                actions.append(button('更换片源', 'btn primary', openSources, 'settings'),
+                    button('重新查找', 'btn secondary', () => open(movie), 'refresh'));
                 episodes.replaceChildren(empty(failures ? '片源暂时不可用' : '没有找到同名影片',
-                    '可以更换数据源，或搜索其他版本。', 'film',
-                    button('重新查找', 'btn secondary', () => open(movie), 'refresh')));
+                    '可以更换片源，或搜索其他版本。', 'film', actions));
             } else {
-                state.textContent = '没有可用的播放地址，请重试或选择其他版本。';
+                offerSwitch();
             }
         }
 
@@ -136,7 +150,7 @@ export function detailDialog(search) {
                 selection = null;
                 const next = available.find(option => !option.failed);
                 if (!manual && next) return choose(next);
-                if (manual) state.textContent = '该来源暂时无法播放，请换一个片源。';
+                if (manual) offerSwitch();
                 else state.textContent = '正在尝试其他片源…';
             } finally {
                 signal.removeEventListener('abort', stop);
@@ -163,18 +177,14 @@ export function detailDialog(search) {
         }
         if (!configured.length) {
             state.textContent = '请在设置中选择至少一个数据源。';
-            episodes.append(button('打开设置', 'btn secondary', () => {
-                modal.close();
-                $('openSettings').click();
-            }, 'settings'));
+            episodes.append(button('打开设置', 'btn secondary', openSources, 'settings'));
             return;
         }
         // Exact-title matches only. Never auto-play a recap or a different year's remake.
         runPool(configured.filter(source => source.id !== movie.source?.id), async source => {
             try {
                 const { items } = await searchPage(source, movie.title, 1, signal);
-                const result = items.find(item => item.title === movie.title &&
-                    (!movie.year || !item.year || movie.year === item.year));
+                const result = items.find(item => sameMovie(item, movie));
                 if (result) offer(result);
             } catch { failures++; }
         }, signal).then(() => {

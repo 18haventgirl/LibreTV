@@ -30,7 +30,7 @@ export function canResume(position, duration) {
 }
 
 export function rememberEpisode(state, time, duration, ended, previous = []) {
-    const { title, source, sourceId, episodes, index, id, cover, tile, hero } = state;
+    const { title, year, source, sourceId, episodes, index, id, cover, tile, hero } = state;
     const media = episodes[index];
     const showIdentifier = sourceId && id ? sourceId + '_' + id : episodes[0];
     const playbackPosition = ended ? 0 : time;
@@ -38,8 +38,9 @@ export function rememberEpisode(state, time, duration, ended, previous = []) {
         title, source, source_code: sourceId, url: media, id, index,
         position: Math.floor(playbackPosition),
     });
+    if (year) query.set('year', year);
     const record = {
-        title, sourceName: source, sourceCode: sourceId, vod_id: id, showIdentifier,
+        title, year, sourceName: source, sourceCode: sourceId, vod_id: id, showIdentifier,
         directVideoUrl: media, url: 'player.html?' + query,
         episodeIndex: index, episodes, timestamp: Date.now(), playbackPosition,
         duration, finished: ended, cover, tile, hero,

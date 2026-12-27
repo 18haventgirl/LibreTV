@@ -85,15 +85,16 @@ export function toggleFavorite(item) {
     return !had;
 }
 
-export function playbackUrl({ title, source, id, episodes, cover, index = 0, position = 0, tile, hero }) {
+export function playbackUrl({ title, year, source, id, episodes, cover, index = 0, position = 0, tile, hero, returnUrl }) {
     const links = episodes.map(webUrl).filter(Boolean);
     if (!links.length) return null;
     const safeIndex = Number.isInteger(index) && links[index] ? index : 0;
     const query = new URLSearchParams({
         title, url: links[safeIndex], index: safeIndex,
         id: id || '', source: source?.name || '', source_code: source?.id || '',
-        returnUrl: safeBack(location.href),
+        returnUrl: safeBack(returnUrl || location.href),
     });
+    if (year) query.set('year', year);
     if (position > 0) query.set('position', Math.floor(position));
     // Keep long episode lists out of the URL and isolate simultaneous player tabs.
     const state = { episodes: links, cover, tile, hero };
@@ -114,7 +115,7 @@ export function historyRequest(item, origin = location.origin) {
     const episodes = Array.isArray(item.episodes) ? item.episodes.map(webUrl).filter(Boolean) : [];
     const index = episodes.indexOf(direct);
     return {
-        title: item.title, cover: item.cover, tile: item.tile, hero: item.hero,
+        title: item.title, year: item.year || url.searchParams.get('year'), cover: item.cover, tile: item.tile, hero: item.hero,
         id: item.vod_id || url.searchParams.get('id'),
         source: {
             name: item.sourceName || url.searchParams.get('source'),
@@ -175,7 +176,7 @@ export function playerState(params, session, stored) {
     if (direct && episodes[index] !== direct) index = episodes.indexOf(direct);
     if (!episodes[index]) index = 0;
     return {
-        episodes, index, title: params.get('title') || '未命名影片',
+        episodes, index, title: params.get('title') || '未命名影片', year: params.get('year') || '',
         source: params.get('source') || '', sourceId: params.get('source_code') || params.get('source') || '',
         id: params.get('id') || '', position: Math.max(0, Number(params.get('position')) || 0),
         ...(sameTab ? { cover: session.cover, tile: session.tile, hero: session.hero } : {}),

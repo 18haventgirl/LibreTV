@@ -109,7 +109,12 @@ export async function details(item, signal) {
     let row;
     try {
         const data = await proxy(vodUrl(source.url, { ids: id }), signal);
-        row = data?.list?.find(entry => String(entry?.vod_id) === id) || data?.list?.[0];
+        const records = Array.isArray(data?.list) ? data.list : [];
+        row = records.find(entry => String(entry?.vod_id) === id);
+        // Some APIs omit the ID on a single-item detail response.
+        if (!row && records.length === 1 && records[0]?.vod_id == null && records[0]?.vod_name === item.title) {
+            row = records[0];
+        }
         if (!row) throw new Error('未获取到影片信息');
     } catch (error) {
         if (signal?.aborted || !source.detail) throw error;

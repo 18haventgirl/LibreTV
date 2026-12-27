@@ -409,7 +409,8 @@ html:has(dialog[open]) { overflow: hidden; }
     *, *::before, *::after {
         animation-duration: .01ms !important;
         animation-iteration-count: 1 !important;
-        transition-duration: .01ms !important;
+        /* Non-zero durations animate even otherwise static layout properties (default: all). */
+        transition: none !important;
         scroll-behavior: auto !important;
     }
 }

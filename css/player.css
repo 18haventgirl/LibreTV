@@ -37,11 +37,37 @@
     text-align: center;
     background: #08090c;
 }
-#loading { pointer-events: none; }
+/* One visual status until the first playable frame. ArtPlayer handles later buffering. */
+#loading:not([hidden]) + #player { isolation: isolate; pointer-events: none; }
+#loading:not([hidden]) + #player .art-loading,
+#loading:not([hidden]) + #player .art-state { display: none !important; }
 #loading .spinner { width: 38px; height: 38px; border-width: 3px; border-top-color: #f52438; }
 #error p { color: #d0d0d6; font-size: 14px; }
 #error > .icon { width: 40px; height: 40px; color: #d0d0d6; }
-#error a { background: #ffffff26; }
+#retry { background: #ffffff26; color: #fff; }
+#retry:hover { background: #ffffff38; }
+.source-summary { overflow-wrap: anywhere; }
+.source-summary h3 { font-size: 18px; }
+#currentSource { margin-top: 4px; }
+#sourcePicker .muted { font-size: 14px; line-height: 1.6; }
+#sourceChoices { gap: 9px; }
+#sourceChoices:empty { display: none; }
+.source-choice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--tint);
+    border: 1px solid var(--line);
+    padding: 12px 16px;
+    border-radius: 10px;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+.source-choice:hover { background: var(--hover); border-color: var(--accent); }
+.source-choice strong { display: block; font-size: 16px; }
+.source-choice .icon { color: var(--accent); flex: none; width: 20px; }
+.source-links { border-top: 1px solid var(--line); padding-top: 8px; flex-wrap: wrap; justify-content: space-between; }
 .player-info { display: flex; gap: 14px 30px; align-items: center; justify-content: space-between; margin-top: 24px; }
 .now-playing { min-width: 0; overflow-wrap: anywhere; }
 .now-playing h1 { font-size: clamp(21px, 1.75vw, 34px); }
@@ -92,5 +118,6 @@
     #error p { font-size: 13px; }
     #error .btn { min-height: 38px; font-size: 14px; padding-inline: 12px; }
     #error > .icon { display: none; }
+    .source-links { gap: 5px 12px; }
     .playlist { padding: 16px; }
 }

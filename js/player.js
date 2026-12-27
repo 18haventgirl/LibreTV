@@ -3,13 +3,14 @@ import { $, button, icon, copyText } from './ui.js';
 import { get, put, list, readJSON, save, playerState, viewingHistory, displayTime, safeBack } from './store.js';
 import { hlsOptions, canResume, rememberEpisode } from './media.js';
 import { keepAwake } from './wakelock.js';
+import { sourcePicker } from './source-picker.js';
 
 function start() {
     const params = new URLSearchParams(location.search);
     // A few old history entries contain a player link instead of a direct media URL.
     if (/^(?:https?:\/\/[^/]+\/|\/)?player(?:\.html)?\?/i.test(params.get('url') || '')) {
         const nested = new URL(params.get('url'), location.origin).searchParams;
-        for (const name of ['title', 'index', 'position', 'id', 'source', 'source_code']) {
+        for (const name of ['title', 'year', 'index', 'position', 'id', 'source', 'source_code']) {
             if (!params.has(name) && nested.has(name)) params.set(name, nested.get(name));
         }
         params.set('url', nested.get('url') || '');
@@ -24,9 +25,12 @@ function start() {
         event.preventDefault();
         location.replace(back);
     };
-    const searchUrl = params.has('title') ? '/?s=' + encodeURIComponent(title) : '/';
-    $('switchSource').href = $('moreSources').href = searchUrl;
-    if (!params.has('title')) $('switchSource').textContent = '返回首页';
+    const canSearch = !!params.get('title')?.trim();
+    if (!canSearch) {
+        $('switchSource').textContent = '返回首页';
+        $('switchSource').removeAttribute('aria-haspopup');
+        $('moreSources').hidden = true;
+    }
     $('videoTitle').textContent = title;
     document.title = title + ' · 1258Movie';
     let reversed = get('episodesReversed') === 'true';
@@ -87,6 +91,7 @@ function start() {
         if (!loaded || !video || !Number.isFinite(video.duration) || !video.duration) return;
         const time = video.currentTime;
         if ((!time || !Number.isFinite(time)) && !ended) return;
+        state.position = ended ? 0 : time;
         lastSave = Date.now();
         if (ended) put(key(), null);
         else save(key(), { position: time, duration: video.duration, timestamp: lastSave });
@@ -121,6 +126,7 @@ function start() {
         release();
         lifecycle = new AbortController();
         const { signal } = lifecycle;
+        if (state.index !== index) state.position = 0;
         state.index = index;
         ended = false;
         lastSave = 0;
@@ -128,8 +134,8 @@ function start() {
         const target = throughProxy ? location.origin + '/proxy/' + encodeURIComponent(url) : url;
         const nativeFile = /\.(?:mp4|webm|m4v|mov|ogg)(?:[?#]|$)/i.test(url);
         const hlsSupported = window.Hls?.isSupported();
-        const startAt = state.position || readJSON(key(), {}).position;
-        state.position = 0;
+        const startAt = state.position || readJSON(key(), {}).position || 0;
+        state.position = startAt;
         $('error').hidden = true;
         $('loading').hidden = false;
         $('lockToggle').disabled = false;
@@ -148,7 +154,7 @@ function start() {
                 load(index, true);
                 return;
             }
-            fail('当前片源无法连接或格式不受支持，请重试或更换片源。');
+            fail(canSearch ? '当前片源无响应或格式不受支持，请换源播放。' : '当前链接无法播放，请重试或返回首页。');
         }
         function attach(video, source) {
             if (signal.aborted) return;
@@ -181,33 +187,57 @@ function start() {
                 playbackRate: true, fullscreen: true, fullscreenWeb: true, playsInline: true,
                 hotkey: false, airplay: true, miniProgressBar: true, mutex: true, autoMini: true,
                 theme: getComputedStyle(document.documentElement).getPropertyValue('--red').trim(),
-                lang: 'zh-cn',
+                lang: 'zh-cn', moreVideoAttr: { preload: 'auto' },
             });
         } catch {
             return fail('播放器初始化失败，请刷新页面后重试。');
         }
         const video = player.video;
-        loadTimer = setTimeout(recover, 14000);
+        // Metadata alone does not mean the first frame will ever arrive.
+        const clearDeadline = () => {
+            clearTimeout(loadTimer);
+            loadTimer = null;
+        };
+        const playable = () => {
+            loaded = true;
+            clearDeadline();
+            $('loading').hidden = true;
+        };
+        const watchBuffer = () => {
+            if (!loaded || loadTimer || video.paused || video.ended || video.readyState >= 3) return;
+            loadTimer = setTimeout(() => {
+                clearDeadline();
+                if (!signal.aborted && !video.paused && !video.ended && video.readyState < 3) recover();
+            }, 12000);
+        };
+        loadTimer = setTimeout(recover, 10000);
         const on = (name, handler, options) => video.addEventListener(name, handler, { ...options, signal });
         on('loadedmetadata', () => {
-            loaded = true;
             if (canResume(startAt, video.duration)) {
                 video.currentTime = startAt;
                 player.notice.show = '已续播至 ' + displayTime(startAt);
             }
-            clearTimeout(loadTimer);
-            $('loading').hidden = true;
         }, { once: true });
+        on('canplay', playable);
         on('playing', () => {
+            playable();
             keepAwake(true);
             ended = false;
             clearTimeout(nextTimer);
-            $('loading').hidden = true;
         });
+        for (const event of ['waiting', 'stalled', 'seeking', 'play']) on(event, watchBuffer);
         on('error', recover);
-        on('pause', () => { persist(); keepAwake(false); });
-        on('timeupdate', () => { if (Date.now() - lastSave >= 5000) persist(); });
+        on('pause', () => {
+            if (loaded) clearDeadline();
+            persist();
+            keepAwake(false);
+        });
+        on('timeupdate', () => {
+            if (loaded && loadTimer && video.readyState >= 3) clearDeadline();
+            if (Date.now() - lastSave >= 5000) persist();
+        });
         on('ended', () => {
+            clearDeadline();
             ended = true;
             keepAwake(false);
             persist();
@@ -250,6 +280,22 @@ function start() {
         signal.addEventListener('abort', reset, { once: true });
     }
 
+    const pick = sourcePicker(state, back, () => {
+        persist();
+        return ended ? 0 : state.position;
+    });
+    $('switchSource').onclick = $('moreSources').onclick = () => {
+        if (!canSearch) return location.replace('/');
+        clearTimeout(nextTimer);
+        const video = player?.video;
+        if (video && !video.paused && !video.ended) {
+            video.pause();
+            $('sourcePicker').addEventListener('close', () => {
+                if (player?.video === video && !$('sourcePicker').open) video.play().catch(() => {});
+            }, { once: true });
+        }
+        pick();
+    };
     $('retry').onclick = () => load(state.index);
     $('prevButton').onclick = () => load(state.index - 1);
     $('nextButton').onclick = () => load(state.index + 1);
@@ -290,7 +336,7 @@ function start() {
     if (episodes.length) load(state.index);
     else {
         renderEpisodes();
-        fail('播放链接无效或已失效，请返回重新选择影片。');
+        fail(canSearch ? '播放链接已失效，请换源播放。' : '播放链接无效或已失效，请返回重新选择影片。');
     }
 }
 ready().then(start);

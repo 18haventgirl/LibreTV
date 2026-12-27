@@ -1,93 +1,138 @@
 import { $, el, button, toast } from './ui.js';
-import { get, save, list, webUrl } from './store.js';
+import { get, save, list } from './store.js';
 import { card, empty } from './cards.js';
-import { proxy } from './api.js';
-
-const defaults = {
-    movie: ['热门', '最新', '经典', '豆瓣高分', '冷门佳片', '华语', '欧美', '韩国', '日本', '动作', '喜剧', '爱情', '科幻', '悬疑', '恐怖', '治愈'],
-    tv: ['热门', '美剧', '英剧', '韩剧', '日剧', '国产剧', '港剧', '日本动画', '综艺', '纪录片'],
-};
+import { defaults, recommendations, fullRows } from './recommendations.js';
 
 export function catalog(show) {
     const grid = $('douban-results');
     const status = $('catalogStatus');
+    const refresh = $('douban-refresh');
     const cache = new Map();
     let type = 'movie';
     let tag = '热门';
-    let page = 0;
     let active;
-    let lastKey;
+    let batch;
     let currentView;
 
-    const key = () => type === 'movie' ? 'userMovieTags' : 'userTvTags';
+    const strip = $('douban-tags');
+    const prev = $('prevTags');
+    const next = $('nextTags');
+    const motion = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+    function updateArrows() {
+        prev.disabled = strip.scrollLeft <= 1;
+        next.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1;
+    }
+    function sizeTags() {
+        // The parent width is stable whether or not the two outer buttons are shown.
+        prev.hidden = next.hidden = strip.scrollWidth <= strip.parentElement.clientWidth + 1;
+        updateArrows();
+    }
+    const moveTags = direction => strip.scrollBy({ left: direction * strip.clientWidth * .8, behavior: motion() });
+    prev.onclick = () => moveTags(-1);
+    next.onclick = () => moveTags(1);
+    strip.addEventListener('scroll', updateArrows, { passive: true });
+    window.addEventListener('resize', sizeTags, { passive: true });
+
+    const tagKey = () => type === 'movie' ? 'userMovieTags' : 'userTvTags';
     const tags = () => {
-        const items = list(key()).filter(t => typeof t === 'string' && t.trim());
+        const items = list(tagKey()).filter(t => typeof t === 'string' && t.trim());
         return items.length ? [...new Set(items)] : defaults[type];
     };
     function tagButtons() {
         const options = tags();
         if (!options.includes(tag)) tag = options[0];
-        $('douban-tags').replaceChildren(...options.map(text => {
+        strip.replaceChildren(...options.map(text => {
             const node = button(text, 'chip', () => {
                 if (text === tag) return;
                 tag = text;
-                page = 0;
+                if (node.offsetLeft < strip.scrollLeft || node.offsetLeft + node.offsetWidth > strip.scrollLeft + strip.clientWidth) {
+                    strip.scrollTo({ left: node.offsetLeft - (strip.clientWidth - node.offsetWidth) / 2, behavior: motion() });
+                }
                 for (const entry of node.parentNode.children) entry.setAttribute('aria-pressed', String(entry === node));
                 load();
             });
             node.setAttribute('aria-pressed', String(text === tag));
             return node;
         }));
+        sizeTags();
+        const selected = strip.querySelector('[aria-pressed="true"]');
+        if (selected) strip.scrollLeft = selected.offsetLeft - (strip.clientWidth - selected.offsetWidth) / 2;
+        updateArrows();
     }
 
-    function render(rows) {
-        grid.replaceChildren(...rows.map(item => card(item, show)));
-    }
-
-    async function load(force = false) {
-        const id = type + ':' + tag + ':' + page;
-        if (id === lastKey && !force) return;
-        active?.abort();
-        const controller = new AbortController();
-        active = controller;
-        lastKey = id;
-        status.replaceChildren();
-        const cached = cache.get(id);
-        grid.setAttribute('aria-busy', 'false');
-        if (cached && !force && Date.now() - cached.time < 300000) {
-            render(cached.rows);
+    const columns = () => parseInt(getComputedStyle(grid).getPropertyValue('--cols'), 10) || 6;
+    function layout() {
+        const cols = columns();
+        if (!batch) {
+            if (grid.getAttribute('aria-busy') === 'true' && grid.childElementCount !== cols) {
+                grid.replaceChildren(...Array.from({ length: cols }, () => el('div', 'skeleton')));
+            }
             return;
         }
+        const count = fullRows(batch.rows.length, cols);
+        grid.style.setProperty('--row-cols', Math.min(cols, count));
+        grid.classList.toggle('short-row', count < cols);
+        // Preserve existing cards, focus and already decoded posters on rotation.
+        while (grid.childElementCount > count) grid.lastElementChild.remove();
+        for (let i = grid.childElementCount; i < count; i++) grid.append(card(batch.rows[i], show));
+        batch.next = batch.rows[count - 1].next;
+    }
+    // Column breakpoints depend only on the viewport. Observing the grid itself
+    // can trigger a resize loop in WebKit when a partial row is added or removed.
+    window.addEventListener('resize', layout, { passive: true });
+
+    function render(result, key) {
+        batch = { ...result, key };
+        grid.replaceChildren();
+        layout();
+    }
+
+    async function load(start = 0, force = false) {
+        const key = type + ':' + tag;
+        if (!force && (active?.key === key || batch?.key === key)) return;
+        active?.controller.abort();
+        const controller = new AbortController();
+        active = { key, controller };
+        const cached = cache.get(key);
+        status.replaceChildren();
+        refresh.disabled = true;
         grid.setAttribute('aria-busy', 'true');
-        grid.replaceChildren(...Array.from({ length: 6 }, () => el('div', 'skeleton')));
-        const query = new URLSearchParams({ type, tag, sort: 'recommend', page_limit: 24, page_start: 24 * page });
+        if (batch?.key !== key) {
+            batch = null;
+            grid.style.removeProperty('--row-cols');
+            grid.classList.remove('short-row');
+            grid.replaceChildren();
+        }
         try {
-            const data = await proxy('https://movie.douban.com/j/search_subjects?' + query, controller.signal);
+            if (cached && !force && Date.now() - cached.time < 300000) return render(cached, key);
+            layout();
+            const result = await recommendations(type, tag, start, controller.signal, batch?.provider);
             if (controller.signal.aborted) return;
-            if (!Array.isArray(data?.subjects)) throw new Error('无效推荐');
-            const rows = data.subjects.filter(item => item?.title && typeof item.title === 'string').map(item => ({
-                title: item.title.trim(), rate: Number(item.rate) > 0 ? String(item.rate) : '',
-                url: webUrl(item.url), cover: webUrl(item.cover), type: type === 'tv' ? '剧集' : '电影',
-            }));
-            if (!rows.length && page) {
-                page = 0;
-                return load();
-            }
-            if (!rows.length) {
-                grid.replaceChildren(empty('这个分类暂无内容', '试试其他分类，或直接搜索片名。', 'film'));
+            if (start && batch.next !== start) return load(batch.next, true);
+            if (!result.rows.length && start) return load(0, true);
+            if (!result.rows.length) {
+                if (batch) throw new Error('推荐暂时为空');
+                grid.replaceChildren(empty('这个分类暂无内容', '试试其他分类，或直接搜索片名。', 'film',
+                    button('重新加载', 'btn secondary', () => load(0, true), 'refresh')));
                 return;
             }
-            if (cache.size >= 16) cache.delete(cache.keys().next().value);
-            cache.set(id, { rows, time: Date.now() });
-            render(rows);
+            if (!start) {
+                if (cache.size >= 16) cache.delete(cache.keys().next().value);
+                cache.set(key, { ...result, time: Date.now() });
+            }
+            render(result, key);
         } catch {
             if (controller.signal.aborted) return;
-            grid.replaceChildren();
-            if (cached) render(cached.rows);
-            status.append(el('span', '', cached ? '更新失败，正在显示上次的结果' : '豆瓣推荐暂时不可用'),
-                button('重试', 'text-btn', () => load(true), 'refresh'));
+            if (!batch && cached) render(cached, key);
+            if (!batch) grid.replaceChildren();
+            status.append(el('span', '', batch ? '更新失败，正在显示上次的结果' : '豆瓣推荐暂时不可用'),
+                button('重试', 'text-btn', () => load(start ? batch.next : 0, true), 'refresh'));
         } finally {
-            if (!controller.signal.aborted) grid.setAttribute('aria-busy', 'false');
+            if (!controller.signal.aborted) {
+                active = null;
+                refresh.disabled = false;
+                grid.setAttribute('aria-busy', 'false');
+            }
         }
     }
 
@@ -99,14 +144,15 @@ export function catalog(show) {
         $('discover').hidden = !visible;
         $('picks').hidden = !home;
         if (!visible) {
-            active?.abort();
-            lastKey = null;
+            active?.controller.abort();
+            active = null;
+            batch = null;
+            grid.setAttribute('aria-busy', 'false');
             return;
         }
         if (!home && type !== view) {
             type = view;
             tag = tags()[0];
-            page = 0;
         }
         $('discoverTitle').textContent = home ? '豆瓣热门' : type === 'movie' ? '电影' : '剧集';
         $('typeSwitch').hidden = !home;
@@ -120,20 +166,16 @@ export function catalog(show) {
             if (type === name) return;
             type = name;
             tag = tags()[0];
-            page = 0;
             display(currentView);
         };
     }
-    $('douban-refresh').onclick = () => {
-        page = (page + 1) % 10;
-        load(true);
-    };
+    refresh.onclick = () => load(batch?.next || 0, true);
 
     function updateTags(items) {
-        save(key(), items);
+        save(tagKey(), items);
         const previous = tag;
         tagButtons();
-        if (tag !== previous) { page = 0; load(); }
+        if (tag !== previous) load();
         manage();
     }
     function manage() {

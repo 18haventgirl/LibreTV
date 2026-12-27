@@ -34,15 +34,15 @@
     <main class="player-content wrap">
         <div class="stage">
             <div id="playerContainer" class="player-container">
+                <div id="loading" class="player-message" role="status"><span class="spinner" aria-hidden="true"></span>正在准备视频…</div>
                 <div id="player"></div>
-                <div id="loading" class="player-message" role="status"><span class="spinner"></span>正在准备视频…</div>
                 <div id="error" class="player-message" role="alert" hidden>
                     <svg class="icon" aria-hidden="true"><use href="/image/icons.svg#film"></use></svg>
                     <h2>暂时无法播放</h2>
                     <p id="error-message"></p>
                     <div class="inline">
-                        <button class="btn primary" id="retry"><svg class="icon" aria-hidden="true"><use href="/image/icons.svg#refresh"></use></svg> 重试</button>
-                        <a class="btn glass" id="switchSource" href="/"><svg class="icon" aria-hidden="true"><use href="/image/icons.svg#search"></use></svg> 更换片源</a>
+                        <button class="btn primary" id="switchSource" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="/image/icons.svg#refresh"></use></svg> 换源播放</button>
+                        <button class="btn" id="retry">重试</button>
                     </div>
                 </div>
                 <button id="unlock" class="icon-btn" hidden aria-label="解锁控制"><svg class="icon" aria-hidden="true"><use href="/image/icons.svg#unlock"></use></svg></button>
@@ -53,7 +53,7 @@
                     <div id="playbackMeta" class="muted"></div>
                 </div>
                 <div class="inline player-actions">
-                    <a id="moreSources" class="btn secondary" href="/"><svg class="icon" aria-hidden="true"><use href="/image/icons.svg#refresh"></use></svg> 换源</a>
+                    <button id="moreSources" class="btn secondary" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="/image/icons.svg#refresh"></use></svg> 换源</button>
                     <button class="icon-btn" id="copyLinks" aria-label="复制播放链接" title="复制播放链接"><svg class="icon" aria-hidden="true"><use href="/image/icons.svg#copy"></use></svg></button>
                     <button class="icon-btn" id="lockToggle" aria-pressed="false" aria-label="锁定控制" title="锁定控制"><svg class="icon" aria-hidden="true"><use href="/image/icons.svg#lock"></use></svg></button>
                 </div>
@@ -83,6 +83,25 @@
             </details>
         </section>
     </main>
+    <dialog id="sourcePicker" class="dialog compact" aria-labelledby="sourceTitle">
+        <header class="dialog-head">
+            <h2 id="sourceTitle">更换片源</h2>
+            <button type="button" class="icon-btn" data-close aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="/image/icons.svg#close"></use></svg></button>
+        </header>
+        <div class="dialog-body stack">
+            <div class="source-summary">
+                <h3 id="sourceMovie"></h3>
+                <p id="currentSource" class="muted"></p>
+            </div>
+            <p id="sourceStatus" class="muted" role="status"></p>
+            <div id="sourceChoices" class="stack"></div>
+            <div class="source-links inline">
+                <button id="findSources" class="text-btn" type="button"><svg class="icon" aria-hidden="true"><use href="/image/icons.svg#refresh"></use></svg> 重新查找</button>
+                <a id="searchVersions" class="text-btn" href="/">搜索其他版本</a>
+                <a id="configureSources" class="text-btn" href="/#sources">片源设置</a>
+            </div>
+        </div>
+    </dialog>
     <footer class="footer wrap">
         <p>© 1258Movie <span>北新楼 1258 寝室出品</span></p>
         <nav aria-label="站点信息">

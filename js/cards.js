@@ -17,16 +17,36 @@ export const features = [
         type: '动画 / 奇幻', rate: '9.4', director: '宫崎骏', url: 'https://movie.douban.com/subject/1291561/',
         desc: '搬家途中，千寻误入一个只在夜晚苏醒的小镇。为了救回父母，她在神灵的汤屋里工作，努力记住自己的名字。',
     },
+    {
+        title: '盗梦空间', original: 'Inception', hero: 'inception', tile: 1, year: '2010', duration: '2 小时 28 分',
+        type: '科幻 / 悬疑', rate: '9.4', director: '克里斯托弗·诺兰', url: 'https://movie.douban.com/subject/3541415/',
+        desc: '柯布能潜入他人的梦境窃取秘密。这一次，他必须在层层梦境里植入一个念头，换取回到孩子身边的机会。',
+    },
+    {
+        title: '爱乐之城', original: 'La La Land', hero: 'lalaland', tile: 4, year: '2016', duration: '2 小时 8 分',
+        type: '爱情 / 音乐', rate: '8.4', director: '达米恩·查泽雷', url: 'https://movie.douban.com/subject/25934014/',
+        desc: '在洛杉矶的暮色里，演员米娅和爵士钢琴手塞巴斯蒂安跳起第一支舞。随着梦想慢慢成真，两人走到了人生的岔路口。',
+    },
+    {
+        title: '流浪地球2', original: 'The Wandering Earth II', hero: 'earth2', year: '2023', duration: '2 小时 53 分',
+        type: '科幻 / 冒险', rate: '8.3', director: '郭帆', url: 'https://movie.douban.com/subject/35267208/',
+        desc: '太阳危机迫在眉睫，人类计划为地球装上发动机。在这场漫长的远航开始之前，几代人必须先为它争取一次启程的机会。',
+    },
+    {
+        title: '绿皮书', original: 'Green Book', hero: 'greenbook', tile: 5, year: '2018', duration: '2 小时 10 分',
+        type: '剧情 / 喜剧', rate: '8.9', director: '彼得·法雷里', url: 'https://movie.douban.com/subject/27060077/',
+        desc: '一位讲究的钢琴家和一位直率的纽约司机，带着一本旅行指南踏上美国南部巡演之路。几千公里的争吵和笑声让两人成了朋友。',
+    },
+    {
+        title: '奥本海默', original: 'Oppenheimer', hero: 'oppenheimer', tile: 3, year: '2023', duration: '3 小时',
+        type: '剧情 / 传记', rate: '8.8', director: '克里斯托弗·诺兰', url: 'https://movie.douban.com/subject/35593344/',
+        desc: '二战期间，物理学家奥本海默在新墨西哥州的荒漠中召集了一群科学家。一次试验改变了世界，也让他余生难安。',
+    },
 ];
 
-// Local editorial picks are available while loading live recommendations or when offline.
+// The local poster sheet uses a fixed tile order independent of the carousel.
 export const picks = [
-    features[1],
-    { title: '盗梦空间', tile: 1, year: '2010', type: '科幻 / 悬疑', rate: '9.4', url: 'https://movie.douban.com/subject/3541415/' },
-    features[2],
-    { title: '奥本海默', tile: 3, year: '2023', type: '剧情 / 传记', rate: '8.8', url: 'https://movie.douban.com/subject/35593344/' },
-    { title: '爱乐之城', tile: 4, year: '2016', type: '爱情 / 音乐', rate: '8.4', url: 'https://movie.douban.com/subject/25934014/' },
-    { title: '绿皮书', tile: 5, year: '2018', type: '剧情 / 喜剧', rate: '8.9', url: 'https://movie.douban.com/subject/27060077/' },
+    ...features.filter(item => Number.isInteger(item.tile)).sort((a, b) => a.tile - b.tile),
     { title: '银翼杀手2049', tile: 6, year: '2017', type: '科幻 / 剧情', rate: '8.3', url: 'https://movie.douban.com/subject/10512661/' },
     { title: '布达佩斯大饭店', tile: 7, year: '2014', type: '剧情 / 喜剧', rate: '8.9', url: 'https://movie.douban.com/subject/11525673/' },
 ];
@@ -191,19 +211,28 @@ export function shelf(section, title, items, more) {
 
 export function buildHero(show, play) {
     let index = 0;
+    const art = $('heroArt');
     const pages = features.map((item, i) => button('切换至' + item.title, '', () => render(i), null, true));
     $('heroPages').append(...pages);
-    function render(next) {
+    let request = 0;
+    async function render(next) {
         index = (next + features.length) % features.length;
+        const current = ++request;
         const item = features[index];
         const image = el('img');
         image.alt = '';
         image.fetchPriority = 'high';
         image.src = '/image/cinema/' + item.hero + '.webp';
-        if (!$('heroArt').firstChild) $('heroArt').append(image);
-        else image.decode().then(() => {
-            if (features[index] === item) $('heroArt').replaceChildren(image);
-        }).catch(() => {});
+        image.onerror = () => image.remove();
+        pages.forEach((node, i) => node.setAttribute('aria-pressed', String(index === i)));
+        // Keep the previous title, art and actions together until the new frame is ready.
+        if (art.firstChild) {
+            art.setAttribute('aria-busy', 'true');
+            try { await image.decode(); } catch { /* Titles still work with images disabled. */ }
+            if (current !== request) return;
+        }
+        art.setAttribute('aria-busy', 'false');
+        art.replaceChildren(...(image.complete && !image.naturalWidth ? [] : [image]));
         const heading = el('h1', '', item.title);
         const meta = el('div', 'hero-meta');
         meta.append(score(item), ...[item.year, item.duration, item.type].map(value => el('span', '', value)));
@@ -211,12 +240,12 @@ export function buildHero(show, play) {
         $('heroPlay').onclick = () => play(item);
         $('heroInfo').onclick = () => show(item);
         saveButton($('heroSave'), item);
-        pages.forEach((node, i) => node.setAttribute('aria-pressed', String(index === i)));
     }
     $('prevHero').onclick = () => render(index - 1);
     $('nextHero').onclick = () => render(index + 1);
     let start;
     $('hero').addEventListener('touchstart', e => { start = e.touches[0]; }, { passive: true });
+    $('hero').addEventListener('touchcancel', () => { start = null; }, { passive: true });
     $('hero').addEventListener('touchend', e => {
         if (!start) return;
         const dx = e.changedTouches[0].clientX - start.clientX;

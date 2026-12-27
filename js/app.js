@@ -164,6 +164,10 @@ function start() {
     window.addEventListener('pageshow', event => { if (event.persisted) sync(); });
     onScroll();
     render();
+    if (location.hash === '#sources') {
+        history.replaceState(history.state, '', location.pathname + location.search);
+        $('openSettings').click();
+    }
 }
 
 ready().then(start);
