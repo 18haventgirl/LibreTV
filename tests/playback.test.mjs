@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    displayTime, historyRequest, playerState, safeBack, webUrl, list, put, get, favorites, toggleFavorite,
+    displayTime, historyRequest, playerState, safeBack, webUrl, list, put, get, favorites, toggleFavorite, forgetPlayback,
 } from '../js/store.js';
 import { canResume, rememberEpisode, filterBreaks, hlsOptions } from '../js/media.js';
 
@@ -102,6 +102,26 @@ test('playlist filtering retains discontinuities and incomplete breaks', () => {
     let result;
     new LoaderWithFilter().load('ctx', {}, { onSuccess: (response, ctx) => { result = [response.data, ctx]; } });
     assert.deepEqual(result, [start + end, 'ctx']);
+});
+
+test('deleting one show keeps other progress, clearing all also forgets legacy and orphaned entries', () => {
+    const pos1 = 'videoProgress_' + encodeURIComponent(first);
+    const pos2 = 'videoProgress_' + encodeURIComponent(second);
+    put(pos1, '45');
+    put(pos2, '75');
+    put('videoProgress_old', '12');
+    put('currentEpisodes', JSON.stringify([second]));
+    put('currentVideoTitle', 'B');
+    put('theme', 'porcelain');
+    forgetPlayback({ title: 'A', directVideoUrl: first, episodes: [first] }, origin);
+    assert.equal(get(pos1), null);
+    assert.equal(get(pos2), '75');
+    assert.equal(get('currentVideoTitle'), 'B');
+    forgetPlayback();
+    for (const key of [pos2, 'videoProgress_old', 'currentEpisodes', 'currentVideoTitle']) {
+        assert.equal(get(key), null);
+    }
+    assert.equal(get('theme'), 'porcelain');
 });
 
 test('unavailable browser storage falls back to memory and malformed entries do not crash views', () => {

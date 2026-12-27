@@ -40,30 +40,37 @@ export function score(item) {
     return label;
 }
 
-export function cover(item) {
+export function cover(item, eager = false) {
+    // Only use local art for identified titles, never guess the year of a remake.
+    const art = item.year || item.url ? knownItem(item) : item;
     const box = el('span', 'poster');
     const fallback = () => {
         const label = el('span', 'fallback-cover');
         label.setAttribute('aria-hidden', 'true');
         label.append(icon('film'), item.title);
         box.prepend(label);
+        return label;
     };
-    if (Number.isInteger(item.tile) && item.tile >= 0 && item.tile < 8) {
+    if (Number.isInteger(art.tile) && art.tile >= 0 && art.tile < 8) {
         const tile = el('span', 'tile');
-        tile.style.setProperty('--tile-x', (item.tile % 4) * 100 / 3 + '%');
-        tile.style.setProperty('--tile-y', item.tile < 4 ? '0%' : '100%');
+        tile.style.setProperty('--tile-x', (art.tile % 4) * 100 / 3 + '%');
+        tile.style.setProperty('--tile-y', art.tile < 4 ? '0%' : '100%');
         box.append(tile);
     } else {
-        const feature = features.find(f => f.hero === item.hero);
+        const feature = features.find(f => f.hero === art.hero);
         const source = webUrl(item.cover);
         if (!feature && !source) {
             fallback();
         } else {
+            const placeholder = fallback();
             const image = el('img');
-            image.loading = 'lazy';
+            image.loading = eager ? 'eager' : 'lazy';
             image.decoding = 'async';
             image.className = 'loading-cover';
-            image.onload = () => image.classList.remove('loading-cover');
+            image.onload = () => {
+                image.classList.remove('loading-cover');
+                placeholder.remove();
+            };
             image.alt = '';
             image.referrerPolicy = 'no-referrer';
             let retried = source && /(^|\.)doubanio\.com$/i.test(new URL(source).hostname);
@@ -73,7 +80,6 @@ export function cover(item) {
                     image.src = '/proxy/' + encodeURIComponent(source);
                 } else {
                     image.remove();
-                    fallback();
                 }
             };
             image.src = feature ? '/image/cinema/' + feature.hero + '.webp' : retried ? '/proxy/' + encodeURIComponent(source) : source;

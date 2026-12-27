@@ -1,6 +1,6 @@
 import { $, button, el, icon, toast } from './ui.js';
 import { ready } from './password.js';
-import { displayTime, favorites, viewingHistory, historyRequest, playbackUrl, save, put } from './store.js';
+import { displayTime, favorites, viewingHistory, historyRequest, playbackUrl, save, forgetPlayback } from './store.js';
 import { buildHero, card, shelf, cover, picks, empty, knownItem, refreshSaved } from './cards.js';
 import { catalog } from './douban.js';
 import { detailDialog } from './details.js';
@@ -86,7 +86,7 @@ function start() {
             open.append(cover(item), text);
             const remove = button('删除 ' + item.title, 'icon-btn', () => {
                 save('viewingHistory', items.filter((_, i) => i !== index));
-                removeProgress(item);
+                forgetPlayback(item);
                 updateHistory();
             }, 'trash', true);
             row.append(open, remove);
@@ -96,9 +96,6 @@ function start() {
         $('historyList').replaceChildren(...nodes);
     }
 
-    function removeProgress(item) {
-        for (const url of historyRequest(item).episodes) put('videoProgress_' + encodeURIComponent(url), null);
-    }
     function showHistory() {
         $('historyPanel').showModal();
         updateHistory();
@@ -137,7 +134,7 @@ function start() {
     $('openHistory').onclick = showHistory;
     $('clearHistory').onclick = () => {
         if (!confirm('确定清空本机的观看历史和播放进度吗？')) return;
-        viewingHistory().forEach(removeProgress);
+        forgetPlayback();
         save('viewingHistory', []);
         updateHistory();
     };

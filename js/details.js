@@ -1,6 +1,6 @@
 import { $, button, el, toast, copyText } from './ui.js';
 import { sources, searchPage, runPool, details } from './api.js';
-import { cover, saveButton, empty } from './cards.js';
+import { cover, saveButton, empty, knownItem } from './cards.js';
 import { playbackUrl, webUrl, get, put } from './store.js';
 
 export function detailDialog(search) {
@@ -11,6 +11,7 @@ export function detailDialog(search) {
 
     function open(movie, autoplay = false) {
         task?.abort();
+        if (movie.year || movie.url) movie = { ...knownItem(movie), ...movie };
         task = new AbortController();
         const { signal } = task;
         let selection;
@@ -40,7 +41,7 @@ export function detailDialog(search) {
             credits.textContent = [movie.director || movieInfo.director, movieInfo.actors].filter(Boolean).join(' / ');
         }
         update(movie);
-        info.append(cover(movie), data);
+        info.append(cover(movie, true), data);
         const panel = el('div', 'detail-sources');
         const state = el('p', 'muted', autoplay ? '正在匹配可播放的片源…' : '正在查找片源…');
         state.setAttribute('role', 'status');

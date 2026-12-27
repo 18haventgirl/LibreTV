@@ -139,7 +139,6 @@ function start() {
         params.set('returnUrl', back);
         params.delete('position');
         history.replaceState({}, '', location.pathname + '?' + params);
-        put('currentEpisodeIndex', index);
         renderEpisodes();
 
         function recover() {

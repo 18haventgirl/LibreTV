@@ -97,11 +97,12 @@ export function playbackUrl({ title, source, id, episodes, cover, index = 0, pos
     if (position > 0) query.set('position', Math.floor(position));
     // Keep long episode lists out of the URL and isolate simultaneous player tabs.
     const state = { episodes: links, cover, tile, hero };
-    try { sessionStorage.setItem('playback', JSON.stringify(state)); } catch { /* optional */ }
-    save('currentEpisodes', links);
-    put('currentVideoTitle', title);
-    put('currentEpisodeIndex', safeIndex);
-    put('currentSourceCode', source?.id || '');
+    try {
+        sessionStorage.setItem('playback', JSON.stringify(state));
+    } catch {
+        // Legacy fallback for browsers without tab storage.
+        save('currentEpisodes', links);
+    }
     return '/player.html?' + query;
 }
 
@@ -123,6 +124,32 @@ export function historyRequest(item, origin = location.origin) {
         index: index < 0 ? Math.max(0, Number(item.episodeIndex) || 0) : index,
         position: Number(item.playbackPosition ?? url.searchParams.get('position')) || 0,
     };
+}
+
+const legacyPlaybackKeys = [
+    'currentEpisodes', 'currentVideoTitle', 'currentEpisodeIndex', 'currentSourceCode',
+    'currentPlayingId', 'currentPlayingSource', 'lastPlayTime',
+];
+
+// Forget associated progress, including orphaned keys left by older releases or expired history rows.
+export function forgetPlayback(item, origin) {
+    const urls = item && new Set(historyRequest(item, origin).episodes);
+    const matches = values => Array.isArray(values) && values.some(value => urls.has(webUrl(value)));
+    if (item) {
+        for (const url of urls) put('videoProgress_' + encodeURIComponent(url), null);
+    } else {
+        const keys = new Set(memory.keys());
+        try { for (const key of Object.keys(localStorage)) keys.add(key); } catch { /* memory only */ }
+        for (const key of keys) if (key.startsWith('videoProgress_')) put(key, null);
+    }
+    if (!item || matches(list('currentEpisodes')) || get('currentVideoTitle') === item.title) {
+        for (const key of legacyPlaybackKeys) put(key, null);
+    }
+    try {
+        if (!item || matches(JSON.parse(sessionStorage.getItem('playback'))?.episodes)) {
+            sessionStorage.removeItem('playback');
+        }
+    } catch { /* unavailable or malformed session storage */ }
 }
 
 export function playerState(params, session, stored) {

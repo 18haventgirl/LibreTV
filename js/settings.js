@@ -1,5 +1,5 @@
 import { $, el, button, toast } from './ui.js';
-import { get, put, list, save, webUrl } from './store.js';
+import { get, put, list, save, webUrl, forgetPlayback } from './store.js';
 import { customSources } from './api.js';
 import { API_SITES, DEFAULT_SOURCES } from './config.js';
 import { digest } from './password.js';
@@ -174,13 +174,10 @@ export function settings(onChange) {
     $('clearData').onclick = () => {
         if (!confirm('清除本机的片单、观看进度、搜索历史、自定义源与偏好设置？此操作无法撤销。')) return;
         try {
-            const keys = [...configKeys, 'currentEpisodes','currentVideoTitle','currentEpisodeIndex','currentSourceCode',
-                'passwordVerified','hasSeenDisclaimer','lastPageUrl','lastPlayTime','lastSearchPage','searchPageUrl',
-                'currentPlayingId','currentPlayingSource','cameFromSearch'];
-            for (const key of Object.keys(localStorage)) {
-                if (keys.includes(key) || key.startsWith('videoProgress_')) localStorage.removeItem(key);
-            }
-            sessionStorage.removeItem('playback');
+            const keys = [...configKeys, 'passwordVerified', 'hasSeenDisclaimer', 'lastPageUrl',
+                'lastSearchPage', 'searchPageUrl', 'cameFromSearch'];
+            forgetPlayback();
+            for (const key of keys) localStorage.removeItem(key);
             location.replace('/');
         } catch { toast('浏览器限制了本机存储，清除失败'); }
     };
